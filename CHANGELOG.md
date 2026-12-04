@@ -8,3 +8,4 @@
 - 将 Cloudflare 账户 ID 和 Token 一同限定在发布步骤，从 GitHub 环境 Secret 读取。
 - 自动发现账户的 Workers 子域并记录每次验收通过的 Cloudflare 版本 ID。
 - 支持从 GitHub Actions 手动回滚到指定版本，并在回滚后验收公网版本。
+- 支持在发布和回滚后验收自定义域名，并记录 DNS 迁移与域名绑定步骤。

@@ -65,7 +65,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.site_url }}
+      url: ${{ steps.release.outputs.custom_url || steps.deploy.outputs.site_url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -80,10 +80,11 @@ jobs:
         with:
           name: site-${{ github.sha }}
           path: dist/
-      - name: Check current main commit
+      - name: Check release target and current main commit
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          CUSTOM_DOMAIN: ${{ vars.WEBFACTORY_CUSTOM_DOMAIN }}
         shell: bash
         run: |
           if ! current_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"; then
@@ -94,6 +95,14 @@ jobs:
             echo 'Superseded by a newer main commit. Skipping release.'
             echo 'current=false' >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [[ -n "$CUSTOM_DOMAIN" ]]; then
+            hostname_pattern='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$'
+            if [[ ${#CUSTOM_DOMAIN} -gt 253 || ! "$CUSTOM_DOMAIN" =~ $hostname_pattern ]]; then
+              echo '::error::Set WEBFACTORY_CUSTOM_DOMAIN to a lowercase hostname such as www.example.com.'
+              exit 1
+            fi
+            printf 'custom_url=https://%s\n' "$CUSTOM_DOMAIN" >> "$GITHUB_OUTPUT"
           fi
           echo 'current=true' >> "$GITHUB_OUTPUT"
       - name: Publish or roll back the site
@@ -147,10 +156,16 @@ jobs:
           fi
           printf 'site_url=https://%s.%s.workers.dev\nversion_id=%s\ncommit=%s\n' \
             "$worker_name" "$subdomain" "$version_id" "$commit" >> "$GITHUB_OUTPUT"
-      - name: Verify deployed commit
+      - name: Verify workers.dev commit
         if: steps.release.outputs.current == 'true'
         env:
           SITE_URL: ${{ steps.deploy.outputs.site_url }}
+          COMMIT: ${{ steps.deploy.outputs.commit }}
+        run: npm run verify -- "$SITE_URL" "$COMMIT"
+      - name: Verify custom domain commit
+        if: steps.release.outputs.current == 'true' && steps.release.outputs.custom_url != ''
+        env:
+          SITE_URL: ${{ steps.release.outputs.custom_url }}
           COMMIT: ${{ steps.deploy.outputs.commit }}
         run: npm run verify -- "$SITE_URL" "$COMMIT"
       - name: Record verified release
@@ -158,8 +173,13 @@ jobs:
         env:
           SITE_URL: ${{ steps.deploy.outputs.site_url }}
           VERSION_ID: ${{ steps.deploy.outputs.version_id }}
+          CUSTOM_URL: ${{ steps.release.outputs.custom_url }}
           COMMIT: ${{ steps.deploy.outputs.commit }}
         run: |
           printf 'Verified `%s` at %s\n\nCloudflare version `%s`\n' \
             "$COMMIT" "$SITE_URL" "$VERSION_ID" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$CUSTOM_URL" ]]; then
+            printf 'Verified custom domain %s\n' "$CUSTOM_URL" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Verified $COMMIT at $CUSTOM_URL (Cloudflare version $VERSION_ID)"
+          fi
           echo "::notice::Verified $COMMIT at $SITE_URL (Cloudflare version $VERSION_ID)"

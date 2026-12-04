@@ -40,6 +40,15 @@ PR 只测试、构建和试运行 Wrangler。生产发布会等待同一次运�
 
 公网验收检查首页的 HTML 响应，以及 `/version.json` 是否返回本次提交。上线后的验收失败会标记工作流失败，此时新版本可能已经接收流量。
 
+## 自定义域名
+
+1. 在当前 DNS 服务商导出并保留完整区域记录。将域名添加到 Cloudflare，核对导入记录，尤其是网站记录、Zoho 的 MX、SPF、DKIM、DMARC 和已有的子域委派。保留原权威名称服务器和网站记录用于恢复。
+2. 核对 DNSSEC 和注册商处的 DS 记录。如果使用普通的完整迁移且已有 DS，先在注册商停用旧 DNSSEC 并确认旧 DS 已撤下。记录核对完成并取得切换授权后，在 GoDaddy 将域名的名称服务器改为 Cloudflare 分配的两台，等待 Cloudflare 区域激活。若原来启用了 DNSSEC，激活后使用 Cloudflare 的新 DS 恢复 DNSSEC。
+3. 确认待绑定主机名现有流量的去向。在 Cloudflare 目标 Worker 的 **Settings → Domains & Routes** 添加 **Custom Domain**。如果 Cloudflare 提示同名 DNS 记录冲突，先核对并备份该记录，再按授权处理。检查 HTTPS 首页及 `/version.json`，并复查邮件相关记录。
+4. 自定义域名正常后，在 GitHub 的 `production` 环境变量中设置 `WEBFACTORY_CUSTOM_DOMAIN`，例如 `www.example.com`。使用主机名即可。此后每次发布和应用回滚都会校验 `workers.dev` 与该域名上的提交版本。重新运行当前 `main` 的发布工作流即可验证配置。
+
+自定义域名关联和 DNS 切换在域名管理界面执行，GitHub 发布流程使用现有的 Workers 权限。
+
 ## 回滚
 
 暂停合并，避免新的提交随后覆盖回滚结果。在 **Actions → Website release → Run workflow** 选择 `main`，使用发布记录里的值填写：
