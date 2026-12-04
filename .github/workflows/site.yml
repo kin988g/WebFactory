@@ -47,7 +47,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: ${{ vars.WEBFACTORY_SITE_URL }}
+      url: ${{ steps.deploy.outputs.site_url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -61,11 +61,10 @@ jobs:
         with:
           name: site-${{ github.sha }}
           path: dist/
-      - name: Check configuration and current main commit
+      - name: Check current main commit
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          SITE_URL: ${{ vars.WEBFACTORY_SITE_URL }}
         shell: bash
         run: |
           if ! current_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"; then
@@ -77,17 +76,9 @@ jobs:
             echo 'current=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [[ ! "$SITE_URL" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/?$ ]]; then
-            echo '::error::Set WEBFACTORY_SITE_URL to the HTTPS workers.dev origin.'
-            exit 1
-          fi
-          worker_name="$(node --print 'require("./wrangler.json").name')"
-          if [[ "$SITE_URL" != "https://$worker_name."* ]]; then
-            echo '::error::WEBFACTORY_SITE_URL must match the Worker name in wrangler.json.'
-            exit 1
-          fi
           echo 'current=true' >> "$GITHUB_OUTPUT"
       - name: Deploy validated site
+        id: deploy
         if: steps.release.outputs.current == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -102,14 +93,42 @@ jobs:
             echo '::error::Set production secret CLOUDFLARE_API_TOKEN.'
             exit 1
           fi
+          worker_name="$(node --print 'require("./wrangler.json").name')"
+          if [[ ! "$worker_name" =~ ^[a-z0-9-]+$ ]]; then
+            echo '::error::Set a valid Worker name in wrangler.json.'
+            exit 1
+          fi
+          if ! subdomain="$(curl --silent --show-error --fail --max-time 15 --retry 2 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
+            | jq --exit-status --raw-output '.result.subdomain')"; then
+            echo '::error::Cloudflare could not return the workers.dev subdomain. Check Workers subdomain setup and token access.'
+            exit 1
+          fi
+          if [[ ! "$subdomain" =~ ^[a-z0-9-]+$ ]]; then
+            echo '::error::The target Cloudflare account needs an active workers.dev subdomain.'
+            exit 1
+          fi
+          WRANGLER_OUTPUT_FILE_PATH="$(mktemp)"
+          export WRANGLER_OUTPUT_FILE_PATH
+          trap 'rm -f "$WRANGLER_OUTPUT_FILE_PATH"' EXIT
           npm exec -- wrangler deploy --message "GitHub ${GITHUB_SHA}"
+          version_id="$(jq --exit-status --raw-output \
+            'select(.type == "deploy") | .version_id | select(type == "string" and test("^[a-f0-9-]{36}$"))' \
+            "$WRANGLER_OUTPUT_FILE_PATH")"
+          printf 'site_url=https://%s.%s.workers.dev\nversion_id=%s\n' \
+            "$worker_name" "$subdomain" "$version_id" >> "$GITHUB_OUTPUT"
       - name: Verify deployed commit
         if: steps.release.outputs.current == 'true'
         env:
-          SITE_URL: ${{ vars.WEBFACTORY_SITE_URL }}
+          SITE_URL: ${{ steps.deploy.outputs.site_url }}
         run: npm run verify -- "$SITE_URL" "$GITHUB_SHA"
       - name: Record verified release
         if: steps.release.outputs.current == 'true'
         env:
-          SITE_URL: ${{ vars.WEBFACTORY_SITE_URL }}
-        run: printf 'Verified `%s` at %s\n' "$GITHUB_SHA" "$SITE_URL" >> "$GITHUB_STEP_SUMMARY"
+          SITE_URL: ${{ steps.deploy.outputs.site_url }}
+          VERSION_ID: ${{ steps.deploy.outputs.version_id }}
+        run: |
+          printf 'Verified `%s` at %s\n\nCloudflare version `%s`\n' \
+            "$GITHUB_SHA" "$SITE_URL" "$VERSION_ID" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Verified $GITHUB_SHA at $SITE_URL (Cloudflare version $VERSION_ID)"
