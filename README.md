@@ -42,6 +42,8 @@ PR 只测试、构建和试运行 Wrangler。生产发布会等待同一次运�
 
 ## 自定义域名
 
+GoDaddy 和 Zoho Mail 的 MCP 设置及 DNS 迁移前只读预检见 [域名自动化](docs/domain-automation.md)。
+
 1. 在当前 DNS 服务商导出并保留完整区域记录。将域名添加到 Cloudflare，核对导入记录，尤其是网站记录、Zoho 的 MX、SPF、DKIM、DMARC 和已有的子域委派。保留原权威名称服务器和网站记录用于恢复。
 2. 核对 DNSSEC 和注册商处的 DS 记录。如果使用普通的完整迁移且已有 DS，先在注册商停用旧 DNSSEC 并确认旧 DS 已撤下。记录核对完成并取得切换授权后，在 GoDaddy 将域名的名称服务器改为 Cloudflare 分配的两台，等待 Cloudflare 区域激活。若原来启用了 DNSSEC，激活后使用 Cloudflare 的新 DS 恢复 DNSSEC。
 3. 确认待绑定主机名现有流量的去向。在 Cloudflare 目标 Worker 的 **Settings → Domains & Routes** 添加 **Custom Domain**。如果 Cloudflare 提示同名 DNS 记录冲突，先核对并备份该记录，再按授权处理。检查 HTTPS 首页及 `/version.json`，并复查邮件相关记录。

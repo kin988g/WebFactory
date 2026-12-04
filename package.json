@@ -11,7 +11,8 @@
     "build": "astro build",
     "test": "node --test",
     "preview": "wrangler dev",
-    "verify": "node scripts/verify-release.mjs"
+    "verify": "node scripts/verify-release.mjs",
+    "domain:inventory": "node scripts/domain-inventory.mjs"
   },
   "dependencies": {
     "astro": "7.4.14"
