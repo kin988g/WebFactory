@@ -1,0 +1,113 @@
+name: Website release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Validate Wrangler deployment configuration
+        run: npm exec -- wrangler deploy --dry-run
+      - name: Save validated site
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: site-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    name: Publish and verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: workers-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ vars.WEBFACTORY_SITE_URL }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: site-${{ github.sha }}
+          path: dist/
+      - name: Check configuration and current main commit
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ vars.WEBFACTORY_SITE_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          current_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$current_commit" != "$GITHUB_SHA" ]]; then
+            echo 'Superseded by a newer main commit. Skipping release.'
+            echo 'current=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "$SITE_URL" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/?$ ]]; then
+            echo 'Set WEBFACTORY_SITE_URL to the HTTPS workers.dev origin.' >&2
+            exit 1
+          fi
+          worker_name="$(node --print 'require("./wrangler.json").name')"
+          if [[ "$SITE_URL" != "https://$worker_name."* ]]; then
+            echo 'WEBFACTORY_SITE_URL must match the Worker name in wrangler.json.' >&2
+            exit 1
+          fi
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-fA-F]{32}$ ]]; then
+            echo 'Set CLOUDFLARE_ACCOUNT_ID to your Cloudflare account ID.' >&2
+            exit 1
+          fi
+          echo 'current=true' >> "$GITHUB_OUTPUT"
+      - name: Deploy validated site
+        if: steps.release.outputs.current == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo 'Set production secret CLOUDFLARE_API_TOKEN.' >&2
+            exit 1
+          fi
+          npm exec -- wrangler deploy --message "GitHub ${GITHUB_SHA}"
+      - name: Verify deployed commit
+        if: steps.release.outputs.current == 'true'
+        env:
+          SITE_URL: ${{ vars.WEBFACTORY_SITE_URL }}
+        run: npm run verify -- "$SITE_URL" "$GITHUB_SHA"
+      - name: Record verified release
+        if: steps.release.outputs.current == 'true'
+        env:
+          SITE_URL: ${{ vars.WEBFACTORY_SITE_URL }}
+        run: printf 'Verified `%s` at %s\n' "$GITHUB_SHA" "$SITE_URL" >> "$GITHUB_STEP_SUMMARY"

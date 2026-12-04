@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebFactory</title>
+  </head>
+  <body>
+    <main>
+      <h1>WebFactory</h1>
+      <p>一个通过 GitHub Actions 发布到 Cloudflare Workers 的 Astro 站点。</p>
+      <a href="/version.json">查看部署版本</a>
+    </main>
+  </body>
+</html>
+
+<style>
+  :global(body) {
+    margin: 0;
+    background: #f4f5f0;
+    color: #17241c;
+    font: 1rem/1.6 system-ui, sans-serif;
+  }
+
+  main {
+    max-width: 38rem;
+    margin-inline: auto;
+    padding: clamp(3rem, 14vh, 9rem) 1.5rem 3rem;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 10vw, 5rem);
+    line-height: 1.1;
+    letter-spacing: -0.06em;
+  }
+
+  a {
+    color: #24593f;
+    text-underline-offset: 0.24em;
+  }
+</style>

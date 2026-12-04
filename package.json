@@ -1,0 +1,22 @@
+{
+  "name": "webfactory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.22.3"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "test": "node --test",
+    "preview": "wrangler dev",
+    "verify": "node scripts/verify-release.mjs"
+  },
+  "dependencies": {
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}
