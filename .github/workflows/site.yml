@@ -66,7 +66,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SITE_URL: ${{ vars.WEBFACTORY_SITE_URL }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         shell: bash
         run: |
           if ! current_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"; then
@@ -87,18 +86,18 @@ jobs:
             echo '::error::WEBFACTORY_SITE_URL must match the Worker name in wrangler.json.'
             exit 1
           fi
-          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-fA-F]{32}$ ]]; then
-            echo '::error::Set CLOUDFLARE_ACCOUNT_ID to your Cloudflare account ID.'
-            exit 1
-          fi
           echo 'current=true' >> "$GITHUB_OUTPUT"
       - name: Deploy validated site
         if: steps.release.outputs.current == 'true'
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         shell: bash
         run: |
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-fA-F]{32}$ ]]; then
+            echo '::error::Set production secret CLOUDFLARE_ACCOUNT_ID to your Cloudflare account ID.'
+            exit 1
+          fi
           if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
             echo '::error::Set production secret CLOUDFLARE_API_TOKEN.'
             exit 1

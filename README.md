@@ -26,14 +26,16 @@ npm run verify -- http://127.0.0.1:8787 local
 ## 首次发布
 
 1. 在 Cloudflare 的 Workers 设置中启用账户的 `workers.dev` 子域，核实所用套餐和额度。把 `wrangler.json` 中的 `name` 改为该账户内尚未使用的 Worker 名称。这个名称决定发布目标，首次发布会创建该 Worker。
-2. 在 GitHub 仓库 **Settings → Environments** 创建 `production` 环境。为这个环境配置下面两项变量与一项 Secret。仓库设置支持时，把部署分支限制为 `main`，并将 **Test and build** 设为合并前的必需检查。
+2. 在 GitHub 仓库 **Settings → Environments** 创建 `production` 环境。为这个环境配置下面一项变量与两项 Secret。仓库设置支持时，把部署分支限制为 `main`，并将 **Test and build** 设为合并前的必需检查。
 3. 将代码推送到 `main`，在 **Actions → Website release** 查看结果。成功运行会记录已验证的提交和公网地址。Worker 版本 ID 可在 **Deploy validated site** 日志中查找。
 
 | 类型 | 名称 | 配置值 |
 | --- | --- | --- |
-| 环境变量 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账户 ID |
+| 环境 Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账户 ID |
 | 环境变量 | `WEBFACTORY_SITE_URL` | `https://<worker>.<账号子域>.workers.dev` |
 | 环境 Secret | `CLOUDFLARE_API_TOKEN` | 限定到目标账户、具备 Worker 脚本部署权限的 Token |
+
+账户 ID 和 Token 直接填入 GitHub 环境的 **Environment secrets**。站点地址是公开的，会出现在发布记录中。
 
 PR 只测试、构建和试运行 Wrangler。生产发布会等待同一次运行的构建产物。它在占用发布队列后检查目标提交，跳过已被更新提交取代的旧任务。GitHub 的并发队列可以替换等待中的运行。需要补发时，从 Actions 重跑当前 `main` 提交的运行。
 
