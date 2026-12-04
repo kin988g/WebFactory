@@ -69,23 +69,26 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         shell: bash
         run: |
-          current_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if ! current_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"; then
+            echo '::error::Could not read the current main commit from GitHub.'
+            exit 1
+          fi
           if [[ "$current_commit" != "$GITHUB_SHA" ]]; then
             echo 'Superseded by a newer main commit. Skipping release.'
             echo 'current=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [[ ! "$SITE_URL" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/?$ ]]; then
-            echo 'Set WEBFACTORY_SITE_URL to the HTTPS workers.dev origin.' >&2
+            echo '::error::Set WEBFACTORY_SITE_URL to the HTTPS workers.dev origin.'
             exit 1
           fi
           worker_name="$(node --print 'require("./wrangler.json").name')"
           if [[ "$SITE_URL" != "https://$worker_name."* ]]; then
-            echo 'WEBFACTORY_SITE_URL must match the Worker name in wrangler.json.' >&2
+            echo '::error::WEBFACTORY_SITE_URL must match the Worker name in wrangler.json.'
             exit 1
           fi
           if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-fA-F]{32}$ ]]; then
-            echo 'Set CLOUDFLARE_ACCOUNT_ID to your Cloudflare account ID.' >&2
+            echo '::error::Set CLOUDFLARE_ACCOUNT_ID to your Cloudflare account ID.'
             exit 1
           fi
           echo 'current=true' >> "$GITHUB_OUTPUT"
@@ -97,7 +100,7 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
-            echo 'Set production secret CLOUDFLARE_API_TOKEN.' >&2
+            echo '::error::Set production secret CLOUDFLARE_API_TOKEN.'
             exit 1
           fi
           npm exec -- wrangler deploy --message "GitHub ${GITHUB_SHA}"
