@@ -42,15 +42,15 @@ PR 只测试、构建和试运行 Wrangler。生产发布会等待同一次运�
 
 ## 回滚
 
-确认发布队列没有运行中或等待中的部署，并暂停合并，避免覆盖回滚结果。使用当前账户已授权的 Wrangler 会话，在目标站点检出中执行：
+暂停合并，避免新的提交随后覆盖回滚结果。在 **Actions → Website release → Run workflow** 选择 `main`，使用发布记录里的值填写：
 
-```sh
-npm exec -- wrangler deployments list
-npm exec -- wrangler rollback "$KNOWN_GOOD_WORKER_VERSION"
-npm run verify -- "$SITE_URL" "$KNOWN_GOOD_GIT_SHA"
-```
+| 输入 | 值 |
+| --- | --- |
+| `active_version` | 当前 Cloudflare 版本 ID |
+| `target_version` | 要恢复的上一次验收通过的 Cloudflare 版本 ID |
+| `target_commit` | 目标版本同一次运行记录的 Git 提交 |
 
-`KNOWN_GOOD_WORKER_VERSION` 是上一次成功验收的 Cloudflare 版本 ID，`KNOWN_GOOD_GIT_SHA` 是同一次运行记录的提交。核对两者属于同一次发布，再确认 Wrangler 的回滚提示。回滚切换线上版本，Git 中的代码仍需通过修复提交恢复常规发布。
+同一发布队列会串行处理部署与回滚。回滚前会检查当前版本和目标版本的提交标记，成功后再从公网核对目标提交。回滚切换线上版本，Git 中的代码仍需通过修复提交恢复常规发布。
 
 ## 复制站点
 
