@@ -10,6 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "test": "node --test",
+    "test:e2e": "playwright test",
     "preview": "wrangler dev",
     "verify": "node scripts/verify-release.mjs",
     "domain:inventory": "node scripts/domain-inventory.mjs",
@@ -20,7 +21,9 @@
     "astro": "7.4.14"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "libsodium-wrappers": "0.8.4",
+    "parse5": "8.1.1",
     "wrangler": "4.171.0"
   }
 }

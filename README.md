@@ -23,6 +23,35 @@ npm run preview -- --ip 127.0.0.1 --port 8787
 npm run verify -- http://127.0.0.1:8787 local
 ```
 
+Playwright 会自行启动本地 Wrangler 预览。先关闭占用 8787 端口的预览，再测试桌面和手机上的首页及部署版本。
+
+```sh
+npm exec -- playwright install --only-shell chromium
+npm run build
+npm run test:e2e
+```
+
+## 站点语言、搜索与统计
+
+每个站点可在 `site.config.json` 设置默认语言和各语言的 URL 前缀。译文页面使用相同的相对路径，例如 `/guide/` 和 `/zh/guide/`，构建时会为已存在的译文生成互相指向的 `hreflang`，有默认语言版本时也会生成 `x-default`。单语言站点可保留空的 `localePrefixes`。
+
+```json
+{
+  "language": "en",
+  "localePrefixes": {
+    "en": "/",
+    "zh-CN": "/zh/"
+  },
+  "googleTagId": null
+}
+```
+
+用站点的 `GTM-...` 容器 ID 启用 Google Tag Manager。保持 `null` 时关闭自动注入。Astro 页面与 `public/` 中带 `<head>` 的 HTML 页面都适用。
+
+构建从 `wrangler.json` 的自定义域名生成首选网址和 `/sitemap.xml`，跳过标记 `noindex` 的页面，并保留已有的首选网址和网站地图。有自建 `robots.txt` 时，会保留其规则并补入网站地图地址。只有 `workers.dev` 预览地址时，可先让构建跳过这些域名相关的标签和网站地图。
+
+有多个自定义域名，或通过 Cloudflare 管理界面绑定域名时，可以在 GitHub 的仓库级 Actions 变量中设置 `WEBFACTORY_CUSTOM_DOMAIN`，让构建和发布验收使用同一个公开主机名。已有仅存于 `production` 环境的同名变量仍可供发布验收使用。
+
 ## 首次发布
 
 1. 在 Cloudflare 的 Workers 设置中启用账户的 `workers.dev` 子域，核实所用套餐和额度。把 `wrangler.json` 中的 `name` 改为该账户内尚未使用的 Worker 名称。这个名称决定发布目标，首次发布会创建该 Worker。
@@ -36,7 +65,7 @@ npm run verify -- http://127.0.0.1:8787 local
 
 账户 ID 和 Token 直接填入 GitHub 环境的 **Environment secrets**。工作流会读取目标账户的 Workers 子域，用 Worker 名称生成公开的验收地址。
 
-PR 只测试、构建和试运行 Wrangler。生产发布会等待同一次运行的构建产物。它在占用发布队列后检查目标提交，跳过已被更新提交取代的旧任务。GitHub 的并发队列可以替换等待中的运行。需要补发时，从 Actions 重跑当前 `main` 提交的运行。
+PR 会运行单元测试、构建、Playwright 和 Wrangler 发布预检。生产发布会等待同一次运行的构建产物。它在占用发布队列后检查目标提交，跳过已被更新提交取代的旧任务。GitHub 的并发队列可以替换等待中的运行。需要补发时，从 Actions 重跑当前 `main` 提交的运行。
 
 公网验收检查首页的 HTML 响应，以及 `/version.json` 是否返回本次提交。上线后的验收失败会标记工作流失败，此时新版本可能已经接收流量。
 

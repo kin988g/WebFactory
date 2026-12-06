@@ -39,6 +39,19 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          WEBFACTORY_CUSTOM_DOMAIN: ${{ vars.WEBFACTORY_CUSTOM_DOMAIN }}
+      - name: Install Chromium for Playwright
+        run: npm exec -- playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+      - name: Save Playwright diagnostics
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7
+        with:
+          name: playwright-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Validate Wrangler deployment configuration
         run: npm exec -- wrangler deploy --dry-run
       - name: Save validated site
