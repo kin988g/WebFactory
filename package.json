@@ -12,12 +12,15 @@
     "test": "node --test",
     "preview": "wrangler dev",
     "verify": "node scripts/verify-release.mjs",
-    "domain:inventory": "node scripts/domain-inventory.mjs"
+    "domain:inventory": "node scripts/domain-inventory.mjs",
+    "domain:dns": "node scripts/domain-dns.mjs",
+    "site:onboard": "node scripts/site-onboarding.mjs"
   },
   "dependencies": {
     "astro": "7.4.14"
   },
   "devDependencies": {
+    "libsodium-wrappers": "0.8.4",
     "wrangler": "4.171.0"
   }
 }

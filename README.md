@@ -42,14 +42,14 @@ PR 只测试、构建和试运行 Wrangler。生产发布会等待同一次运�
 
 ## 自定义域名
 
-GoDaddy 和 Zoho Mail 的 MCP 设置及 DNS 迁移前只读预检见 [域名自动化](docs/domain-automation.md)。
+GoDaddy 和 Zoho Mail 的接入、迁移预检、DNS 变更计划和验收见 [域名自动化](docs/domain-automation.md)。
 
 1. 在当前 DNS 服务商导出并保留完整区域记录。将域名添加到 Cloudflare，核对导入记录，尤其是网站记录、Zoho 的 MX、SPF、DKIM、DMARC 和已有的子域委派。保留原权威名称服务器和网站记录用于恢复。
 2. 核对 DNSSEC 和注册商处的 DS 记录。如果使用普通的完整迁移且已有 DS，先在注册商停用旧 DNSSEC 并确认旧 DS 已撤下。记录核对完成并取得切换授权后，在 GoDaddy 将域名的名称服务器改为 Cloudflare 分配的两台，等待 Cloudflare 区域激活。若原来启用了 DNSSEC，激活后使用 Cloudflare 的新 DS 恢复 DNSSEC。
 3. 确认待绑定主机名现有流量的去向。在 Cloudflare 目标 Worker 的 **Settings → Domains & Routes** 添加 **Custom Domain**。如果 Cloudflare 提示同名 DNS 记录冲突，先核对并备份该记录，再按授权处理。检查 HTTPS 首页及 `/version.json`，并复查邮件相关记录。
-4. 自定义域名正常后，在 GitHub 的 `production` 环境变量中设置 `WEBFACTORY_CUSTOM_DOMAIN`，例如 `www.example.com`。使用主机名即可。此后每次发布和应用回滚都会校验 `workers.dev` 与该域名上的提交版本。重新运行当前 `main` 的发布工作流即可验证配置。
+4. `wrangler.json` 声明单个 Worker 自定义域名时，生产任务自动选择该域名做验收。通过管理界面绑定的站点可继续用 GitHub `production` 环境变量 `WEBFACTORY_CUSTOM_DOMAIN` 指定验收主机名。此后每次发布和应用回滚都会核对 `workers.dev` 和自定义域名的提交版本。
 
-自定义域名关联和 DNS 切换在域名管理界面执行，GitHub 发布流程使用现有的 Workers 权限。
+使用 [开站自动化](docs/site-onboarding.md) 可以审核并应用 DNS 切换计划，在 Wrangler 声明自定义域名，然后通过现有 GitHub 生产发布绑定 Worker。
 
 ## 回滚
 
@@ -65,4 +65,4 @@ GoDaddy 和 Zoho Mail 的 MCP 设置及 DNS 迁移前只读预检见 [域名自�
 
 ## 复制站点
 
-把模板复制到一个新的 GitHub 仓库。调整页面内容、Worker 名称及该仓库的 `production` 设置，然后按相同步骤发布。每个独立站点使用自己的 Worker 目标和部署队列。
+把模板复制到一个新的 GitHub 仓库。每站使用独立域名、Worker 和发布队列，网站联系邮箱统一使用公司现有的 `@zebrabros.com` 地址。按 [开站自动化](docs/site-onboarding.md) 生成并逐步应用计划，可通过 API 切换 GoDaddy 委派并准备该仓库的 `production`，最后推送发布。

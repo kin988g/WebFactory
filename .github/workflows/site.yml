@@ -96,6 +96,10 @@ jobs:
             echo 'current=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if ! CUSTOM_DOMAIN="$(node scripts/release-hostname.mjs)"; then
+            echo '::error::Could not resolve the custom domain for release verification.'
+            exit 1
+          fi
           if [[ -n "$CUSTOM_DOMAIN" ]]; then
             hostname_pattern='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$'
             if [[ ${#CUSTOM_DOMAIN} -gt 253 || ! "$CUSTOM_DOMAIN" =~ $hostname_pattern ]]; then

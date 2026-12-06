@@ -1,15 +1,21 @@
 import { Resolver } from 'node:dns/promises';
 import { mkdir, writeFile } from 'node:fs/promises';
 
-const domainPattern = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
+export const domainPattern = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const zohoHostPattern = /^mail\.zoho\.(com|eu|in|com\.au|ca|sa|jp|ae|com\.cn|uk|sg)$/;
 
-async function getJson(provider, url, authorization) {
+export async function getJson(provider, url, authorization, { method = 'GET', body, headers = {} } = {}) {
   let response;
   try {
     response = await fetch(url, {
-      method: 'GET',
-      headers: { accept: 'application/json', authorization },
+      method,
+      headers: {
+        accept: 'application/json',
+        ...(authorization ? { authorization } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...headers,
+      },
+      body: JSON.stringify(body),
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     });
@@ -19,9 +25,12 @@ async function getJson(provider, url, authorization) {
 
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`${provider} returned HTTP ${response.status}. Check the account credentials and API access.`);
+    const error = new Error(`${provider} returned HTTP ${response.status}. Check the account credentials and API access.`);
+    error.status = response.status;
+    throw error;
   }
 
+  if (response.status === 204) return null;
   try {
     return await response.json();
   } catch {
@@ -53,7 +62,7 @@ async function readGoDaddy(domain) {
   return { nameservers: registration.nameServers, records };
 }
 
-async function readZohoMail(domain) {
+export async function readZohoMail(domain) {
   const { ZOHO_MAIL_ORG_ID: organization, ZOHO_MAIL_ACCESS_TOKEN: token,
     ZOHO_MAIL_API_HOST: host = 'mail.zoho.com' } = process.env;
   if (!/^\d+$/.test(organization ?? '') || !token) {
@@ -118,7 +127,9 @@ async function main() {
   if (inventory.failures.length) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+if (import.meta.main) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
