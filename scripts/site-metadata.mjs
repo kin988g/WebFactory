@@ -171,7 +171,9 @@ export async function writeSiteMetadata(directory, site, wrangler, override) {
     return null;
   });
   const sitemapLine = `Sitemap: ${origin}/sitemap.xml`;
-  if (robots !== null && !robots.split(/\r?\n/).some((line) => line.trim() === sitemapLine)) {
+  if (robots === null) {
+    await writeFile(robotsPath, `User-agent: *\nAllow: /\n\n${sitemapLine}\n`);
+  } else if (!robots.split(/\r?\n/).some((line) => line.trim() === sitemapLine)) {
     await appendFile(robotsPath, `${robots && !robots.endsWith('\n') ? '\n' : ''}${sitemapLine}\n`);
   }
 }

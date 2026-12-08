@@ -59,6 +59,18 @@ test('generates a consistent sitemap and reciprocal language links with Cloudfla
     'User-agent: *\nDisallow: /hidden\nSitemap: https://www.example.com/sitemap.xml\n');
 });
 
+test('writes default robots rules and a sitemap link once for a custom domain', async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), 'webfactory-metadata-'));
+  const dir = temp.path;
+  await writeFiles(dir, { 'index.html': html() });
+  await writeSiteMetadata(dir, site, wrangler);
+  const path = join(dir, 'robots.txt');
+  const defaults = 'User-agent: *\nAllow: /\n\nSitemap: https://www.example.com/sitemap.xml\n';
+  assert.equal(await readFile(path, 'utf8'), defaults);
+  await writeSiteMetadata(dir, site, wrangler);
+  assert.equal(await readFile(path, 'utf8'), defaults);
+});
+
 test('keeps preview builds independent of a domain and supports optional Tag Manager', async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), 'webfactory-metadata-'));
   const dir = temp.path;
@@ -68,6 +80,7 @@ test('keeps preview builds independent of a domain and supports optional Tag Man
   await writeSiteMetadata(dir, site, {});
   assert.equal(await readFile(indexPath, 'utf8'), html());
   assert.equal(existsSync(join(dir, 'sitemap.xml')), false);
+  assert.equal(existsSync(join(dir, 'robots.txt')), false);
 
   const tracked = { ...site, googleTagId: 'GTM-TEST' };
   await writeSiteMetadata(dir, tracked, {});

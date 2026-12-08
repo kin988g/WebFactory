@@ -48,7 +48,7 @@ npm run test:e2e
 
 用站点的 `GTM-...` 容器 ID 启用 Google Tag Manager。保持 `null` 时关闭自动注入。Astro 页面与 `public/` 中带 `<head>` 的 HTML 页面都适用。
 
-构建从 `wrangler.json` 的自定义域名生成首选网址和 `/sitemap.xml`，跳过标记 `noindex` 的页面，并保留已有的首选网址和网站地图。有自建 `robots.txt` 时，会保留其规则并补入网站地图地址。只有 `workers.dev` 预览地址时，可先让构建跳过这些域名相关的标签和网站地图。
+构建从 `wrangler.json` 的自定义域名生成首选网址和 `/sitemap.xml`，跳过标记 `noindex` 的页面，并保留已有的首选网址和网站地图。生成网站地图时也会生成开放抓取的基本 `robots.txt`，并写入网站地图地址。各站可用 `public/robots.txt` 定义自己的抓取和 AI 内容使用策略，构建会保留这些规则并补入网站地图地址。仅用 `workers.dev` 预览时，构建跳过这些正式域名相关输出。
 
 有多个自定义域名，或通过 Cloudflare 管理界面绑定域名时，可以在 GitHub 的仓库级 Actions 变量中设置 `WEBFACTORY_CUSTOM_DOMAIN`，让构建和发布验收使用同一个公开主机名。已有仅存于 `production` 环境的同名变量仍可供发布验收使用。
 
