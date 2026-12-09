@@ -51,6 +51,18 @@ GoDaddy 和 Zoho Mail 的 MCP 设置及 DNS 迁移前只读预检见 [域名自�
 
 自定义域名关联和 DNS 切换在域名管理界面执行，GitHub 发布流程使用现有的 Workers 权限。
 
+自定义域名上的 `/version.json` 验收通过后，发布任务会把该域名登记到 Google Search Console 和 Bing Webmaster，并提交站点地图。`WEBFACTORY_CUSTOM_DOMAIN` 使用对外规范主机名，例如 `example.com`。生产环境还需要这些 Secret：
+
+| 类型 | 名称 | 配置值 |
+| --- | --- | --- |
+| 环境 Secret | `GOOGLE_OAUTH_CLIENT_ID` | 已启用 Search Console API 和 Site Verification API 的 OAuth 客户端 |
+| 环境 Secret | `GOOGLE_OAUTH_CLIENT_SECRET` | 上面这个客户端的密钥 |
+| 环境 Secret | `GOOGLE_OAUTH_REFRESH_TOKEN` | 含 `webmasters` 与 `siteverification` 范围的刷新令牌 |
+| 环境 Secret | `BING_WEBMASTER_API_KEY` | Bing Webmaster 的 API key |
+| 环境 Secret | `CLOUDFLARE_DNS_API_TOKEN` | 可读取并写入目标区域 DNS 的 Token |
+
+这两条验证记录由发布任务添加：域名顶点的 Google TXT，以及 Bing 为该站点返回的 CNAME，目标是 `verify.bing.com`，仅 DNS、不走代理。任务不删除已有记录。验证名被其他 CNAME 占用时，发布失败并留下原记录。Secret 未配齐时，同一次发布失败，站点不会被静默跳过。
+
 ## 回滚
 
 暂停合并，避免新的提交随后覆盖回滚结果。在 **Actions → Website release → Run workflow** 选择 `main`，使用发布记录里的值填写：

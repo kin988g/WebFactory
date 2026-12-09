@@ -168,6 +168,17 @@ jobs:
           SITE_URL: ${{ steps.release.outputs.custom_url }}
           COMMIT: ${{ steps.deploy.outputs.commit }}
         run: npm run verify -- "$SITE_URL" "$COMMIT"
+      - name: Submit the site to Google and Bing
+        if: steps.release.outputs.current == 'true' && steps.release.outputs.custom_url != ''
+        env:
+          SITE_URL: ${{ steps.release.outputs.custom_url }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
+          BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
+          CLOUDFLARE_DNS_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+        shell: bash
+        run: npm run search:submit -- "$SITE_URL"
       - name: Record verified release
         if: steps.release.outputs.current == 'true'
         env:
