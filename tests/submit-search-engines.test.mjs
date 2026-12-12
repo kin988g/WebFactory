@@ -19,8 +19,6 @@ test('verifies the domain and submits the live sitemap once', async () => {
   const result = await submitSearchEngines('https://example.com', {
     env: secrets,
     fetch,
-    lookupTxt: async () => [txt],
-    lookupCname: async () => ['verify.bing.com'],
     sleep: async () => {},
   });
 
@@ -84,7 +82,7 @@ test('stops when the Bing CNAME belongs to another target', async () => {
   assert.equal(dns.cname[0].content, 'elsewhere.example');
 });
 
-test('names every missing production secret and redacts Bing failures', async () => {
+test('names missing local credentials and redacts Bing failures', async () => {
   await assert.rejects(submitSearchEngines('https://example.com', { env: {} }), /GOOGLE_OAUTH_CLIENT_ID/);
 
   const dns = { txt: [], cname: [] };
@@ -124,6 +122,12 @@ function fakeFetch(dns, { bingStatus = 200, bingBody = '' } = {}) {
       calls.push({ method, href: href.split('?')[0], body });
       const url = new URL(href);
 
+      if (url.hostname === 'cloudflare-dns.com' && url.pathname === '/dns-query') {
+        const isTxt = url.searchParams.get('type') === 'TXT';
+        assert.equal(url.searchParams.get('type'), isTxt ? 'TXT' : 'CNAME');
+        assert.equal(url.searchParams.get('name'), isTxt ? 'example.com' : cname);
+        return json({ Answer: [{ data: isTxt ? `"${dns.txt[0].content}"` : 'Verify.Bing.com.' }] });
+      }
       if (url.pathname === '/sitemap.xml') {
         return xml('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>');
       }

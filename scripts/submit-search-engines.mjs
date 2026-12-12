@@ -39,7 +39,7 @@ export async function submitSearchEngines(siteUrl, options = {}) {
     name: zone.name,
     content: txt,
   });
-  await waitForDns(options.lookupTxt ?? lookupTxt, zone.name, txt, {
+  await waitForDns(options.lookupTxt ?? ((name) => lookupTxt(name, fetchImpl)), zone.name, txt, {
     sleep,
     attempts,
     label: `Google verification TXT for ${zone.name}`,
@@ -60,7 +60,7 @@ export async function submitSearchEngines(siteUrl, options = {}) {
     content: 'verify.bing.com',
     proxied: false,
   });
-  await waitForDns(options.lookupCname ?? lookupCname, cname, 'verify.bing.com', {
+  await waitForDns(options.lookupCname ?? ((name) => lookupCname(name, fetchImpl)), cname, 'verify.bing.com', {
     sleep,
     attempts,
     label: `Bing verification CNAME for ${site.hostname}`,
@@ -82,7 +82,7 @@ export async function submitSearchEngines(siteUrl, options = {}) {
 function readSecrets(env) {
   const missing = secretNames.filter((name) => !env[name]);
   if (missing.length > 0) {
-    throw new Error(`Set production secrets ${missing.join(', ')}.`);
+    throw new Error(`Missing local credentials: ${missing.join(', ')}.`);
   }
 
   return Object.fromEntries(secretNames.map((name) => [name, env[name]]));
@@ -285,12 +285,14 @@ async function waitForDns(lookup, name, expected, { sleep, attempts, label }) {
   }
 }
 
-async function lookupTxt(name, fetchImpl = fetch) {
-  return dnsAnswers(fetchImpl, name, 'TXT').map((value) => value.replace(/^"|"$/g, ''));
+async function lookupTxt(name, fetchImpl) {
+  const answers = await dnsAnswers(fetchImpl, name, 'TXT');
+  return answers.map((value) => value.replace(/^"|"$/g, ''));
 }
 
-async function lookupCname(name, fetchImpl = fetch) {
-  return dnsAnswers(fetchImpl, name, 'CNAME').map((value) => value.replace(/\.$/, '').toLowerCase());
+async function lookupCname(name, fetchImpl) {
+  const answers = await dnsAnswers(fetchImpl, name, 'CNAME');
+  return answers.map((value) => value.replace(/\.$/, '').toLowerCase());
 }
 
 async function dnsAnswers(fetchImpl, name, type) {
