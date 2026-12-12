@@ -80,6 +80,16 @@ GoDaddy 和 Zoho Mail 的接入、迁移预检、DNS 变更计划和验收见 [�
 
 使用 [开站自动化](docs/site-onboarding.md) 可以审核并应用 DNS 切换计划，在 Wrangler 声明自定义域名，然后通过现有 GitHub 生产发布绑定 Worker。
 
+自定义域名上的 `/version.json` 验收通过后，确认 `/sitemap.xml` 可访问并取得 DNS 变更授权，再在工厂本机运行以下命令。
+
+```powershell
+.\scripts\submit-search-engines.ps1 https://example.com
+```
+
+`example.com` 使用对外规范主机名。脚本从当前 Windows 用户的 `%LOCALAPPDATA%\WebFactory\credentials` 读取 `GOOGLE_OAUTH_CLIENT_ID`、`GOOGLE_OAUTH_CLIENT_SECRET`、`GOOGLE_OAUTH_REFRESH_TOKEN`、`BING_WEBMASTER_API_KEY` 和 `CLOUDFLARE_DNS_TOKEN`。这些值不写入 GitHub `production`，也不写入网站仓库。GitHub `production` 仍只保存发布 Worker 所需的 Cloudflare 账户 ID 和部署令牌。
+
+脚本登记 Google 域名属性 `sc-domain:` 和 Bing 站点，并向两者提交站点地图。它按需添加域名顶点的 Google TXT 和指向 `verify.bing.com` 的 Bing 验证 CNAME。如果该 CNAME 已指向验证目标但开启了代理，脚本会关闭其代理。若同名 CNAME 指向其他目标，命令会停止并保留原记录。脚本不会删除记录。
+
 ## 回滚
 
 暂停合并，避免新的提交随后覆盖回滚结果。在 **Actions → Website release → Run workflow** 选择 `main`，使用发布记录里的值填写：

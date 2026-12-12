@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "preview": "wrangler dev",
     "verify": "node scripts/verify-release.mjs",
+    "search:submit": "node scripts/submit-search-engines.mjs",
     "domain:inventory": "node scripts/domain-inventory.mjs",
     "domain:dns": "node scripts/domain-dns.mjs",
     "site:onboard": "node scripts/site-onboarding.mjs"
